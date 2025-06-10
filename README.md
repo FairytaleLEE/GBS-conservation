@@ -2,17 +2,17 @@
 A code to generate tensor network for large-scale CV systems, and can simulate hybrid measurement. 
 
 ## 1. Requirements
-1. Python 3.8 or higher  
+1. Python >3.9 & < 3.11   
 2. Dependencies (install via `pip install -r requirements.txt`):  
    - numpy  
    - scipy  
    - matplotlib  
    - tqdm  
-   - (Add any other custom dependencies here)
+   - strawberryfields
 
 ## 2. Features
 1. **Multimode Tensor Network Decomposition**  
-   - Supports first-mode decomposition of the covariance matrix for subsequent tensor network processing.  
+   - Supports decomposition of the covariance matrix for subsequent tensor network processing.  
 2. **MPS (Matrix Product State) Construction**  
    - Automatically builds the MPS structure from decomposition results and saves it to a specified path.  
 3. **Quantum State Sampling and Posterior Filtering**  
