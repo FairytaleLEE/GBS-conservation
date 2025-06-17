@@ -1,14 +1,14 @@
 # TN_Sampling
-A code to generate tensor network for large-scale CV systems, and can simulate hybrid measurement. 
+A code to generate tensor network for large-scale CV systems, and can simulate results from hybrid measurement (Default is PNRD, can choose homodyne). 
 
 ## 1. Requirements
 1. Python >3.9 & < 3.11   
-2. Dependencies (install via `pip install -r requirements.txt`):  
+2. Dependencies:
+   - strawberryfields
    - numpy  
    - scipy  
    - matplotlib  
    - tqdm  
-   - strawberryfields
 
 ## 2. Features
 1. **Multimode Tensor Network Decomposition**  
