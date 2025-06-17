@@ -22,6 +22,7 @@ A code to generate tensor network for large-scale CV systems, and can simulate r
 4. **Quantum State Sampling**  
    - Provides a complete sampling workflow, corresponding to diffirent kinds of measurements (PNRD & homodyne). 
    - Provides postselection options to reduce total sampling numbers.
+![Screenshot 2025-06-16 105205](https://github.com/user-attachments/assets/50f1e88f-27ca-4f01-a288-e0e5d78dc820)
 
 ## 3. Functions
 
