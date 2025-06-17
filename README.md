@@ -38,4 +38,5 @@ A code to generate tensor network for large-scale CV systems, and can simulate r
 | `convert_selected_gamma_to_x(path, d, Mx, x_min=-5, x_max=5, dx=0.1)`                    | Convert selected gamma space to x coordinates and save.      | 
 | `convert_selected_gamma_to_p(path, d, Mx, p_min=-5, p_max=5, dp=0.1)`                    | Convert selected gamma space to p coordinates and save.      | 
 | `plot_x_function_withpostsection(samples)`               | Plot wavefunction from sampling results (-5 to 5). | - `samples`: Array of sampled data                |
+| `plot_x_function_withpostsection_r(samples,length=5)`               | Plot wavefunction from sampling results (-length to length). | 
 | `plot_x_function_withpostsection2(samples, scale=np.sqrt(2*np.pi))`               | Plot wavefunction from sampling results. | - `samples`: Array of sampled data <br> - `scale`: Plot scaling factor of Pauli measurement                                              |
