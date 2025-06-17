@@ -12,7 +12,9 @@ A code to generate tensor network for large-scale CV systems, and can simulate r
 
 ## 2. Features
 1. **Define large-scale CV circuit**  
-   - provides an easy way to define the circuit, and use
+   - Provides an easy way to define the circuit.
+   - The function `gate_to_cov()` can gnerate covarience matrix from the circuit.
+   - Provides the function `draw_quantum_circuit2()` to show circuit in a visual interface.
 2. **Multimode Tensor Network Decomposition**  
    - Supports decomposition of the covariance matrix for subsequent tensor network processing.  
 3. **MPS (Matrix Product State) Construction**  
