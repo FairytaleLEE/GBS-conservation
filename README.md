@@ -1,5 +1,5 @@
 # TN_Sampling
-A code to generate tensor network for large-scale CV systems, and can simulate results from hybrid measurement (Default is PNRD, can choose homodyne). 
+A code to generate tensor network for large-scale CV systems (>60 initial modes), and can simulate results from hybrid measurement (Default is PNRD, can choose homodyne). 
 
 ## 1. Requirements
 1. Python >3.9 & < 3.11   
@@ -14,7 +14,7 @@ A code to generate tensor network for large-scale CV systems, and can simulate r
 1. **Define large-scale CV circuit**  
    - Provides an easy way to define the circuit.
    - The function `gate_to_cov()` can gnerate covarience matrix from the circuit.
-   - Provides the function `draw_quantum_circuit2()` to show circuit in a visual interface.
+   - Provides the function `draw_quantum_circuit2()` to show circuit in a visual interface (as shown in figure).
 2. **Multimode Tensor Network Decomposition**  
    - Supports decomposition of the covariance matrix for subsequent tensor network processing.  
 3. **MPS (Matrix Product State) Construction**  
@@ -22,7 +22,11 @@ A code to generate tensor network for large-scale CV systems, and can simulate r
 4. **Quantum State Sampling**  
    - Provides a complete sampling workflow, corresponding to diffirent kinds of measurements (PNRD & homodyne). 
    - Provides postselection options to reduce total sampling numbers.
+
+     
 ![Screenshot 2025-06-16 105205](https://github.com/user-attachments/assets/50f1e88f-27ca-4f01-a288-e0e5d78dc820)
+
+
 
 ## 3. Functions
 
