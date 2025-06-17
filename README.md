@@ -11,11 +11,13 @@ A code to generate tensor network for large-scale CV systems, and can simulate r
    - tqdm  
 
 ## 2. Features
-1. **Multimode Tensor Network Decomposition**  
+1. **Define large-scale CV circuit**  
+   - provides an easy way to define the circuit, and use
+2. **Multimode Tensor Network Decomposition**  
    - Supports decomposition of the covariance matrix for subsequent tensor network processing.  
-2. **MPS (Matrix Product State) Construction**  
+3. **MPS (Matrix Product State) Construction**  
    - Automatically builds the MPS structure from decomposition results and saves it to your own path.  
-3. **Quantum State Sampling**  
+4. **Quantum State Sampling**  
    - Provides a complete sampling workflow, corresponding to diffirent kinds of measurements (PNRD & homodyne). 
    - Provides postselection options to reduce total sampling numbers.
 
