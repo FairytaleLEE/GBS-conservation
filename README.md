@@ -1,5 +1,5 @@
 # TN_Sampling
-A code to generate tensor network for large-scale CV systems (>60 initial modes), and can simulate results from hybrid measurement (Default is PNRD, can choose homodyne). 
+A code to generate tensor networks for large-scale CV systems (>60 initial modes), and can simulate results from hybrid measurement (Default is PNRD, can choose homodyne), where missions like GBS, GKP, non-Gaussian cluster can be easily simulate. 
 
 ## 1. Requirements
 1. Python >3.9 & < 3.11   
