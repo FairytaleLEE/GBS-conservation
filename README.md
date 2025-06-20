@@ -16,9 +16,9 @@ A code to generate tensor network for large-scale CV systems (>60 initial modes)
    - The function `gate_to_cov()` can gnerate covarience matrix from the circuit.
    - Provides the function `draw_quantum_circuit2()` to show circuit in a visual interface (as shown in figure).
 2. **Multimode Tensor Network Decomposition**  
-   - Supports decomposition of the covariance matrix for subsequent tensor network processing.  
+   - Supports decomposition of the covariance matrix `First_decomposition()` for subsequent tensor network processing.  
 3. **MPS (Matrix Product State) Construction**  
-   - Automatically builds the MPS structure from decomposition results and saves it to your own path.  
+   - `build_MPS()` can build the MPS structure from decomposition results and saves it to your own path.  
 4. **Quantum State Sampling**  
    - Provides a complete sampling workflow, corresponding to diffirent kinds of measurements (PNRD & homodyne). 
    - Provides postselection options to reduce total sampling numbers.
