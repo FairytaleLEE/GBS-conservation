@@ -1,6 +1,7 @@
 # TN_Sampling
-A code to generate tensor networks for large-scale CV systems (>60 initial modes), and can simulate results from hybrid measurement (Default is PNRD, can choose homodyne), where missions like GBS, GKP, non-Gaussian cluster can be easily demonenstrated in a laptop and can be speedup with GPUs. 
+TN_Sampling is a Python toolkit for generating tensor networks in large-scale continuous-variable (CV) systems (more than 60 initial modes). It can simulate the outcomes of hybrid measurements (the default is photon-number-resolving detection, PNRD; homodyne detection is also supported). Applications such as Gaussian Boson Sampling (GBS), GKP states, and non-Gaussian cluster states can be easily demonstrated on a laptop and accelerated with GPUs.
 
+## 1. Requirements
 ## 1. Requirements
 1. Python >3.9 & < 3.11   
 2. Dependencies:
@@ -18,9 +19,9 @@ A code to generate tensor networks for large-scale CV systems (>60 initial modes
 2. **Multimode Tensor Network Decomposition**  
    - Supports decomposition of the covariance matrix `First_decomposition()` for subsequent tensor network processing.  
 3. **MPS (Matrix Product State) Construction**  
-   - `build_MPS()` can build the MPS structure from decomposition results and saves it to your own path.  
+   - `build_MPS()` can build the tensor network structure from decomposition results and saves it to your own path.  
 4. **Quantum State Sampling**  
-   - Provides a complete sampling workflow, corresponding to diffirent kinds of measurements (PNRD & homodyne). 
+   - Provides a complete sampling workflow, corresponding to diffirent measurement types (PNRD & homodyne). 
    - Provides postselection options to reduce total sampling numbers.
    - `simulate_ml_tomography_r()` can plot the Wigner function after postselecting samples.
      
