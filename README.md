@@ -1,6 +1,8 @@
 # TN_Sampling
 TN_Sampling is a Python toolkit for generating tensor networks in large-scale continuous-variable (CV) systems (more than 60 initial modes). It can simulate the outcomes of hybrid measurements (the default is photon-number-resolving detection, PNRD; homodyne detection is also supported). Applications such as Gaussian Boson Sampling (GBS), GKP states, and non-Gaussian cluster states can be easily demonstrated on a laptop and accelerated with GPUs.
 
+For the MBGBS project: `cov_matrix, path = Measurement_based_covariance_generation(nmodes=512, r_dB=8, Loss=0.5, basis='pi4',name="MB256",save=True, show_plot=True)` is easy to be used to build covariance matrix of Measurment-based tasks, and can apply `samples=Gaussian_sampling (cov_matrix, path, d=6, chi=100, N=10000, n=1000)` to get Gaussian Boson Samples. 
+
 ## 1. Requirements
 ## 1. Requirements
 1. Python >3.9 & < 3.11   
@@ -9,7 +11,10 @@ TN_Sampling is a Python toolkit for generating tensor networks in large-scale co
    - numpy  
    - scipy  
    - matplotlib  
-   - tqdm  
+   - tqdm
+   - cvxpy
+   - joblib
+   - thewalrus
 
 ## 2. Features
 1. **Define large-scale CV circuit**  
