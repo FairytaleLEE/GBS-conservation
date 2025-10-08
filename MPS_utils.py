@@ -1,7 +1,8 @@
 import numpy as np
 #import cupy as cp
 from tqdm import tqdm
-from scipy.linalg import sqrtm, svd, block_diag, schur
+from scipy.linalg import sqrtm, svd, block_diag, schur,expm
+from scipy import sparse
 from math import ceil,sqrt, pi
 import time
 from scipy.special import hermite, factorial,eval_hermite
@@ -12,6 +13,9 @@ import matplotlib as mpl
 import networkx as nx
 import strawberryfields as sf
 from strawberryfields.ops import S2gate, MeasureFock,Sgate,BSgate,DensityMatrix
+from thewalrus import hafnian as Haf
+from joblib import Parallel, delayed
+import cvxpy as cp
 
 
 
@@ -126,8 +130,32 @@ def williamson(V, tol=1e-11):
     S = Mm12 @ Ktt @ sqrtm(Db)
     return Db, np.linalg.inv(S).T
 
-def hafnian(A): 
 
+def Haf_w(A): 
+
+    matshape = A.shape[1:]
+    n_batch = A.shape[0]
+
+    results = np.empty(n_batch,dtype='complex64')
+    for i in range(n_batch):
+        results[i] = Haf(A[i])
+
+    return results
+
+
+
+def Haf_batch(A, n_jobs=8):
+    batch = len(A)
+
+    results_list = Parallel(n_jobs=n_jobs)(
+        delayed(lambda m: np.array([Haf(x) for x in m]))(A[i::n_jobs])
+        for i in range(n_jobs)
+    )
+    return np.concatenate(results_list)
+
+
+def hafnian(A): 
+    #print("A.shape", A.shape)
     matshape = A.shape[1:]
     n_batch = A.shape[0]
 
@@ -148,8 +176,14 @@ def hafnian(A):
 
     if matshape[0] == 4:
         return A[:, 0, 1] * A[:, 2, 3] + A[:, 0, 2] * A[:, 1, 3] + A[:, 0, 3] * A[:, 1, 2]
+    
+    if n_batch>300 and matshape[0] > 20:
+        return Haf_batch(A,n_jobs=10)
 
-    return recursive_hafnian(A)
+    #return Haf_w(A)
+    return Haf_batch(A,n_jobs=1)
+    #return recursive_hafnian(A)
+
 
 
 def recursive_hafnian(A):  # pragma: no cover
@@ -1280,7 +1314,7 @@ def plot_x_function_withpostsection2(samples,scale = np.sqrt(2*np.pi)/2*1):
     # 
     ax.bar(x_grid, counts, width=0.1, align="center", color="skyblue", edgecolor="gray")
     
-    ax.set_xlabel("x (from 2nd column mapped to [-5, 5])")
+    ax.set_xlabel("x")
     ax.set_ylabel("Counts")
     ax.set_title("GKP with Pauli measurement")
     ax.grid(True, linestyle="--", alpha=0.5)
@@ -1860,3 +1894,660 @@ def plot_wigner_marginals(W, x, p, title, GKP='rect'):
     fig.tight_layout()
     
     return  marginal_x, marginal_y
+
+
+def SDP_decomposition(cov_matrix, tol=1e-6):
+    """
+    Perform SDP-based decomposition of a covariance matrix.
+
+    Args:
+        cov_matrix (np.ndarray): Covariance matrix of size (2M, 2M)
+        tol (float): Threshold for sparsifying the covariance matrix
+
+    Returns:
+        sq_cov (np.ndarray): SDP-optimized matrix
+    """
+    M = len(cov_matrix) // 2
+    tol = 1e-6                    
+    mask = np.abs(cov_matrix) >= tol
+    cov = sparse.csr_matrix(cov_matrix * mask)
+
+    omega = np.array([[0, 1], [-1, 0]])
+    Omega = np.kron(omega, np.eye(M))
+
+    n = 2 * M
+    X = cp.Variable((n,n), symmetric=True)
+    constraints = [cp.bmat([[X, Omega], [-Omega, X]]) >> 0]
+    constraints += [cov - X >> 0]
+    prob = cp.Problem(cp.Minimize(cp.trace(X)),
+                        constraints)
+
+    start=time.time()
+    prob.solve(solver = cp.MOSEK)
+    end=time.time()
+
+    sq_cov = X.value
+    print('Total time of SDP optimization:',end-start,'s')
+
+    return X.value
+
+def SDP_decomposition_v2(cov_matrix,cov_matrix2, tol=1e-6):
+    """
+    Perform SDP-based decomposition of a covariance matrix.
+
+    Args:
+        cov_matrix (np.ndarray): Covariance matrix of size (2M, 2M)
+        tol (float): Threshold for sparsifying the covariance matrix
+
+    Returns:
+        sq_cov (np.ndarray): SDP-optimized matrix
+    """
+    M = len(cov_matrix) // 2
+    tol = 1e-6                    
+    mask = np.abs(cov_matrix) >= tol
+    cov = sparse.csr_matrix(cov_matrix * mask)
+
+    omega = np.array([[0, 1], [-1, 0]])
+    Omega = np.kron(omega, np.eye(M))
+    cov_matrix2 = cp.Constant(cov_matrix2)
+    n = 2 * M
+    X = cp.Variable((n,n), symmetric=True)
+    constraints = [X - 1j * Omega >> 0]
+    constraints += [cov - X >> 0]
+    constraints += [cov_matrix2 >> cov]
+    constraints += [cp.trace(cov_matrix2) >= cp.trace(cov)]
+    prob = cp.Problem(cp.Minimize(cp.trace(X)),
+                        constraints)
+
+    start=time.time()
+    prob.solve(solver = cp.MOSEK)
+    end=time.time()
+
+    sq_cov = X.value
+    print('Total time of SDP optimization:',end-start,'s')
+
+    return X.value
+
+
+
+def plot_point_correlation(T1, MPS, squashed, title=None,Lable=None):
+    """
+    Plot point-by-point comparison between MPS and squashed vs ideal (identity).
+    If title is None, attempt to infer the name/expression passed as the first argument
+    (T1) in the caller's source line and use that string as the plot title. Falls back
+    to "T1" if inference fails.
+
+    Parameters
+    ----------
+    T1 : array-like
+        x-values (second_order).
+    MPS : array-like
+        y-values of MPS results (same length as T1).
+    squashed : array-like
+        y-values of squashed simulation results (same length as T1).
+    title : str or None
+        If provided, used as the plot title. If None, attempt to infer caller arg name.
+    """
+    # try to infer title from caller source if title not provided
+    if title is None:
+        try:
+            # get the calling frame (one level up)
+            caller_frame = inspect.currentframe().f_back
+            frame_info = inspect.getframeinfo(caller_frame)
+            code_context = frame_info.code_context
+            if code_context:
+                # take the source line where function was called (strip leading/trailing whitespace)
+                line = code_context[0].strip()
+                # naive parse: find parentheses content of the call and take first argument before top-level comma
+                # this handles typical one-line calls like: plot_point_correlation(second_order, a, b)
+                start = line.find('(')
+                end = line.rfind(')')
+                if start != -1 and end != -1 and end > start:
+                    args_text = line[start+1:end]
+                    # split on commas but only top-level split (naive): we split and take first piece
+                    first_arg = args_text.split(',', 1)[0].strip()
+                    # remove potential keyword like T1=var
+                    if '=' in first_arg:
+                        first_arg = first_arg.split('=', 1)[1].strip()
+                    title = first_arg if first_arg else "T1"
+                else:
+                    title = "T1"
+            else:
+                title = "T1"
+        except Exception:
+            title = "T1"
+
+    # convert to numpy arrays and basic validation
+    T1 = np.asarray(T1, dtype=float).ravel()
+    MPS = np.asarray(MPS, dtype=float).ravel()
+    squashed = np.asarray(squashed, dtype=float).ravel()
+    if not (T1.size == MPS.size == squashed.size):
+        raise ValueError("T1, MPS and squashed must have the same length.")
+    if T1.size == 0:
+        raise ValueError("Input arrays must be non-empty.")
+    
+    # fit linear regressions (degree 1)
+    slope1, intercept1 = np.polyfit(T1, MPS, 1)
+    slope2, intercept2 = np.polyfit(T1, squashed, 1)
+    print(slope1, slope2)
+    
+    # determine plotting range
+    t_min = float(np.min(T1))
+    t_max = float(np.max(T1))
+    if np.isclose(t_min, t_max):
+        eps = 0.01 if t_min == 0 else abs(t_min) * 0.01
+        t_min -= eps
+        t_max += eps
+    xlo, xhi = t_min - (t_max-t_min)*0.005, t_max +  (t_max-t_min)*0.005
+    
+    # line sampling
+    t = np.linspace(xlo, xhi, 200)
+    
+    # smaller figure and reduced font sizes
+    fig, ax = plt.subplots(figsize=(4.5, 3.6))  # smaller canvas
+    marker_size = 6   # smaller markers on plot
+    lw_fit = 1.0      # thinner fit lines
+    title_fs = 12
+    label_fs = 11
+    tick_fs = 10
+
+    # Legend-specific smaller settings
+    legend_fs = 8            # legend font size (smaller)
+    legend_markerscale = 0.7 # shrink marker in legend
+    legend_handlelength = 0.9
+    legend_handletextpad = 0.2
+    legend_borderpad = 0.25
+    legend_labelspacing = 0.25
+
+    ax.scatter(T1, MPS, label="MPS", s=marker_size)
+    ax.scatter(T1, squashed, label=Lable, s=marker_size)
+    ax.plot(t, t, color='C2', linewidth=lw_fit, label="Ideal")  # identity
+    ax.plot(t, slope1 * t + intercept1, color='C0', linewidth=lw_fit,
+            label=f"MPS fit: y={slope1:.3f}x+{intercept1:.3f}")
+    ax.plot(t, slope2 * t + intercept2, color='C1', linewidth=lw_fit,
+            label=Lable+ f" fit: y={slope2:.3f}x+{intercept2:.3f}")
+    
+    # set title to inferred/provided title string
+    ax.set_title(str(title), fontsize=title_fs)
+
+    ax.set_xlabel("Ideal", fontsize=label_fs)
+    ax.set_ylabel("Comparison", fontsize=label_fs)
+    
+    # ticks and limits
+    ax.set_xlim(xlo, xhi)
+    ax.set_ylim(xlo, xhi)
+    ticks = np.linspace(xlo, xhi, 3)
+    ax.set_xticks(ticks)
+    ax.set_yticks(ticks)
+    ax.tick_params(axis='both', which='major', labelsize=tick_fs)
+    
+    # create a compact legend (fancybox to allow pad control); reduce frame size & text size
+    legend = ax.legend(
+        fontsize=legend_fs,
+        markerscale=legend_markerscale,
+        handlelength=legend_handlelength,
+        handletextpad=legend_handletextpad,
+        borderpad=legend_borderpad,
+        labelspacing=legend_labelspacing,
+        fancybox=True,
+        framealpha=0.9,
+        loc='upper left'
+    )
+    # further shrink legend frame appearance
+    frame = legend.get_frame()
+    try:
+        frame.set_boxstyle("round", pad=0.2)
+    except Exception:
+        pass
+    frame.set_linewidth(0.4)
+    frame.set_alpha(0.9)
+
+    ax.set_aspect('equal', adjustable='box')
+    plt.tight_layout()
+    return fig, ax
+
+
+
+def Gaussian_sampling (cov_matrix,local_path, d=6, chi=100,dd=10, N=1000, n=100,iterations=1):
+    """
+    Function to sample from a Gaussian state with given covariance matrix.
+    """
+    path = local_path+'_d_{d}_chi_{chi}'
+    M = len(cov_matrix) // 2
+    print("Root Directory:", path)
+
+    ###################################### Doing decomposition ###################################### 
+    sq_cov=SDP_decomposition(cov_matrix, tol=1e-6)
+
+    First_decomposition (sq_cov,chi,d,path,max_dim=10 ** 6)
+
+    ######################################## Biulding MPS ######################################
+
+        
+    build_MPS(sq_cov,chi,d,path)
+
+    ######################################## Sampling ######################################
+    thermal_cov = cov_matrix - sq_cov
+    thermal_cov = thermal_cov + 1.000001 * np.eye(len(thermal_cov)) * np.abs(np.min(np.linalg.eigvalsh(thermal_cov))) +1e-6 * np.eye(len(thermal_cov))
+    sqrtW = np.linalg.cholesky(thermal_cov)
+    M = sqrtW.shape[0] // 2
+    Lambda = np.zeros([chi, M - 1], dtype='float32')
+
+
+    for i in range(M - 1):
+            Lambda[:, i] = np.load(path + f"Lambda_{i}.npy")
+        
+    for i in range(iterations):
+        samples = np.zeros([0, M], dtype='int8')
+        for begin_batch in range(0, N, n):
+            end_batch = min(N, begin_batch + n)
+            samples_in_parallel = end_batch - begin_batch
+            subsamples = sampling(chi, path, dd, Lambda, sqrtW, samples_in_parallel, False)
+            samples = np.concatenate([samples, subsamples], axis=0)
+            np.save(path + f"samples_{i}.npy", samples)
+
+
+    return samples
+
+
+def Multi_points_correlations (cov_matrix):
+
+    from thewalrus.quantum import photon_number_cumulant
+    M = len(cov_matrix) // 2
+
+
+    first_order = np.zeros(M)  # ideal first_order
+    for i in range(M):
+        modes = [i, i + M] 
+        sub_cov = cov_matrix[np.ix_(modes, modes)] 
+        first_order[i] = np.trace(sub_cov - np.eye(2)) / 4 
+
+    second_order = []  # ideal second_order
+    for i in range(M):
+        for j in range(i + 1, M):
+            second_order.append(photon_number_cumulant(np.zeros(len(cov_matrix)), cov_matrix, [i, j])) 
+
+
+    third_order = []  # ideal second_order
+    for i in range(M):
+        for j in range(i + 1, M):
+            for k in range(j + 1, M):
+                third_order.append(photon_number_cumulant(np.zeros(len(cov_matrix)), cov_matrix, [i, j,k]))
+
+    return first_order, second_order, third_order
+
+
+
+def Multi_points_correlations_MPS (samples):
+    M=samples.shape[1]
+
+    first_order_MPS = np.average(samples, axis = 0)
+
+    second_order_MPS = [] 
+    for i in tqdm(range(M)):
+        for j in range(i + 1, M):
+            second_order_MPS.append(np.average(np.prod(samples[:, [i, j]], axis = 1)) - first_order_MPS[i] * first_order_MPS[j]) 
+
+    samples_MPS=samples
+    third_order_MPS = [] 
+    for i in tqdm(range(M)):
+        for j in range(i + 1, M):
+            for k in range(j + 1, M):
+
+                s_MPS1=np.average(np.prod(samples_MPS[:, [i, j]], axis = 1)) - first_order_MPS[i] * first_order_MPS[j]
+                s_MPS2=np.average(np.prod(samples_MPS[:, [i, k]], axis = 1)) - first_order_MPS[i] * first_order_MPS[k]
+                s_MPS3=np.average(np.prod(samples_MPS[:, [j, k]], axis = 1)) - first_order_MPS[j] * first_order_MPS[k]
+
+                third_order_MPS.append(np.average(np.prod(samples_MPS[:, [i, j,k]], axis = 1)) - first_order_MPS[i] * first_order_MPS[j]*first_order_MPS[k]-s_MPS1*first_order_MPS[k]-s_MPS2*first_order_MPS[j]-s_MPS3*first_order_MPS[i])    
+    return first_order_MPS, second_order_MPS, third_order_MPS
+
+
+
+def compute_marginals_from_cov(cov_matrix, cutoff=8, hbar=2.0):
+
+    from thewalrus.quantum import density_matrix_element
+    M = len(cov_matrix) // 2
+
+    P1 = np.zeros((M, cutoff+1))
+    for i in range(M):
+        modes = [i, i + M] 
+        sub_cov = cov_matrix[np.ix_(modes, modes)] 
+        for n in range(cutoff+1):
+            P1[i, n] = np.real(density_matrix_element(np.zeros(2), sub_cov , [n], [n], hbar=hbar))
+
+    # two-order greedy marginals
+    P2 = np.zeros((M, M, cutoff+1, cutoff+1))
+    for i in range(M):
+        for j in range(i, M):
+            modes = [i,j, i + M,j + M] 
+            sub_cov = cov_matrix[np.ix_(modes, modes)] 
+            for n_i in range(cutoff+1):
+                for n_j in range(cutoff+1):
+                    # joint Fock probability
+                    P2[i, j, n_i, n_j] = np.real(density_matrix_element(np.zeros(2*2), sub_cov, [n_i, n_j], [n_i, n_j], hbar=hbar))
+                    P2[j, i, n_j, n_i] = P2[i, j, n_i, n_j]  # 
+
+
+    return P1, P2
+
+
+def Sample_from_greedy(P1, P2, N_sample, cutoff=None, max_iters=10, verbose=False, rng=None):
+    """
+    Greedy sampler that iteratively modifies an N_sample x M integer matrix to match P1 and P2.
+    Args:
+        P1: ndarray shape (M, c1) or (M, cutoff+1); single-mode distributions (rows sum -> 1)
+        P2: ndarray shape (M, M, c1, c1) joint distributions for pairs (i<j) ; symmetric expected
+        N_sample: int, number of samples (rows)
+        cutoff: int, max photon number (inferred from P1 if None)
+        max_iters: int, maximum full sweeps
+        verbose: bool
+        rng: numpy Generator or seed (None -> default_rng)
+    Returns:
+        samples: ndarray (N_sample, M), integers in [0, cutoff]
+        info: dict with final loss and target/empirical counts (optional)
+    """
+    # RNG handling
+    if rng is None:
+        rng = np.random.default_rng()
+    elif isinstance(rng, (int, np.integer)):
+        rng = np.random.default_rng(int(rng))
+
+    P1 = np.asarray(P1, dtype=float)
+    P2 = np.asarray(P2, dtype=float)
+
+    M = P1.shape[0]
+
+    # determine cutoff from P1 if not provided
+    if cutoff is None:
+        cutoff = P1.shape[1] - 1
+    # ensure P1 has length cutoff+1 per row: pad or trim
+    if P1.shape[1] < cutoff + 1:
+        pad_width = cutoff + 1 - P1.shape[1]
+        P1 = np.pad(P1, ((0, 0), (0, pad_width)), mode='constant', constant_values=0.0)
+    elif P1.shape[1] > cutoff + 1:
+        P1 = P1[:, :cutoff+1].copy()
+
+    # normalize P1 rows and fix all-zero rows
+    for m in range(M):
+        s = P1[m].sum()
+        if s <= 0:
+            P1[m, :] = 0.0
+            P1[m, 0] = 1.0
+        else:
+            P1[m] = P1[m] / s
+
+    # ensure P2 has shape (M,M,cutoff+1,cutoff+1). If smaller, pad zeros.
+    if P2.shape != (M, M, cutoff+1, cutoff+1):
+        newP2 = np.zeros((M, M, cutoff + 1, cutoff + 1), dtype=float)
+        min0 = min(P2.shape[2], cutoff+1)
+        min1 = min(P2.shape[3], cutoff+1)
+        newP2[:, :, :min0, :min1] = P2[:, :, :min0, :min1]
+        P2 = newP2
+
+    # enforce symmetry (averaging small numerical mismatches)
+    for i in range(M):
+        for j in range(i+1, M):
+            avg = 0.5 * (P2[i, j] + P2[j, i].T)
+            P2[i, j] = avg
+            P2[j, i] = avg.T
+
+    # target counts (integer)
+    T1 = np.rint(N_sample * P1).astype(int)     # shape (M, c+1)
+    T2 = np.rint(N_sample * P2).astype(int)     # shape (M, M, c+1, c+1)
+
+    # initialize samples by drawing each column independently from P1
+    samples = np.zeros((N_sample, M), dtype=int)
+    choices = np.arange(cutoff + 1)
+    for m in range(M):
+        probs = P1[m]
+        # guard: ensure sum==1 (floating rounding)
+        probs = probs / probs.sum()
+        # draw
+        samples[:, m] = rng.choice(choices, size=N_sample, p=probs)
+
+    # build counts C1 and C2 (store only i<j)
+    C1 = np.zeros((M, cutoff + 1), dtype=int)
+    for m in range(M):
+        vals, counts = np.unique(samples[:, m], return_counts=True)
+        C1[m, vals] = counts
+
+    C2 = np.zeros((M, M, cutoff + 1, cutoff + 1), dtype=int)
+    for i in range(M):
+        for j in range(i+1, M):
+            # accumulate joint counts for pair (i,j)
+            # vectorized approach:
+            a = samples[:, i]
+            b = samples[:, j]
+            # flatten indices: idx = a*(cutoff+1)+b
+            idx = a * (cutoff + 1) + b
+            # bincount
+            binc = np.bincount(idx, minlength=(cutoff+1)*(cutoff+1))
+            C2[i, j] = binc.reshape((cutoff+1, cutoff+1))
+            C2[j, i] = C2[i, j].T
+
+    # helper: compute total L1 loss (sum over all i of |C1-T1| plus sum_{i<j} |C2-T2|)
+    def total_L1(C1, T1, C2, T2):
+        d1 = np.abs(C1 - T1).sum()
+        # sum only i<j
+        d2 = 0
+        for i in range(M):
+            for j in range(i+1, M):
+                d2 += np.abs(C2[i, j] - T2[i, j]).sum()
+        return d1 + d2
+
+    current_loss = total_L1(C1, T1, C2, T2)
+    if verbose:
+        print(f"Initial L1 loss = {current_loss}")
+
+    # precompute mode lists to speed loops
+    mode_list = list(range(M))
+
+    # greedy iterative improvement
+    for it in range(max_iters):
+        improved = False
+        if verbose:
+            print(f"--- Sweep {it+1}/{max_iters}, current_loss={current_loss} ---")
+        # randomize visiting order
+        rows = np.arange(N_sample)
+        rng.shuffle(rows)
+        cols = np.arange(M)
+        rng.shuffle(cols)
+
+        for d in rows:
+            for m in cols:
+                old = int(samples[d, m])
+                best = old
+                best_delta = 0  # negative numbers are improvements
+                # try candidates 0..cutoff
+                for cand in range(cutoff + 1):
+                    if cand == old:
+                        continue
+                    delta = 0
+                    # contribution to C1 for mode m
+                    before_old = C1[m, old] - T1[m, old]
+                    after_old = before_old - 1
+                    delta += abs(after_old) - abs(before_old)
+                    before_new = C1[m, cand] - T1[m, cand]
+                    after_new = before_new + 1
+                    delta += abs(after_new) - abs(before_new)
+                    # contribution to C2: pairs (m,k) for k != m
+                    for k in mode_list:
+                        if k == m:
+                            continue
+                        vk = int(samples[d, k])
+                        if m < k:
+                            before_pair = C2[m, k, old, vk] - T2[m, k, old, vk]
+                            after_pair = before_pair - 1
+                            delta += abs(after_pair) - abs(before_pair)
+                            before_pair = C2[m, k, cand, vk] - T2[m, k, cand, vk]
+                            after_pair = before_pair + 1
+                            delta += abs(after_pair) - abs(before_pair)
+                        else:
+                            # k < m, note indices in storage are (k,m) with reversed role
+                            before_pair = C2[k, m, vk, old] - T2[k, m, vk, old]
+                            after_pair = before_pair - 1
+                            delta += abs(after_pair) - abs(before_pair)
+                            before_pair = C2[k, m, vk, cand] - T2[k, m, vk, cand]
+                            after_pair = before_pair + 1
+                            delta += abs(after_pair) - abs(before_pair)
+                    # update best
+                    if delta < best_delta:
+                        best_delta = delta
+                        best = cand
+
+                if best != old:
+                    # apply update to C1
+                    C1[m, old] -= 1
+                    C1[m, best] += 1
+                    # apply update to C2 pairs
+                    for k in mode_list:
+                        if k == m:
+                            continue
+                        vk = int(samples[d, k])
+                        if m < k:
+                            C2[m, k, old, vk] -= 1
+                            C2[m, k, best, vk] += 1
+                            C2[k, m, vk, old] -= 1
+                            C2[k, m, vk, best] += 1
+                        else:
+                            C2[k, m, vk, old] -= 1
+                            C2[k, m, vk, best] += 1
+                            C2[m, k, old, vk] -= 1
+                            C2[m, k, best, vk] += 1
+                    samples[d, m] = best
+                    current_loss += best_delta
+                    improved = True
+
+        if verbose:
+            print(f"End sweep {it+1}, loss={current_loss}, improved={improved}")
+        if not improved:
+            if verbose:
+                print("No improvement -> stop early.")
+            break
+
+    final_loss = total_L1(C1, T1, C2, T2)
+    if verbose:
+        print("Final L1 loss =", final_loss)
+
+    info = {"final_loss": final_loss, "T1": T1, "T2": T2, "C1": C1, "C2": C2}
+    return samples, info
+
+
+# =========================
+# IPS core from (cov, means)
+# =========================
+
+def moments_to_alpha_m(
+    cov_matrix: np.ndarray,
+    means=None,
+    *,
+    hbar: float = 2.0,
+):
+    """
+    Convert covariance (in x,p representation) and means into:
+      alpha_j = <a_j>
+      m_{jk} = <a_j a_k> - alpha_j alpha_k
+    Assumes cov_matrix order is [x1..xM, p1..pM], default hbar=2.
+    """
+    V = np.array(cov_matrix, dtype=np.float64, copy=False)
+    if V.ndim != 2 or V.shape[0] != V.shape[1] or V.shape[0] % 2 != 0:
+        raise ValueError("cov_matrix must be a 2M×2M real symmetric matrix ([x..., p...] order)")
+
+    if hbar != 2.0:
+        # If your V is defined with another ħ, rescale to ħ=2 convention
+        scale = 2.0 / hbar
+        V = V * scale
+        means = None if means is None else (np.array(means, dtype=np.float64) * np.sqrt(scale))
+
+    M2 = V.shape[0]
+    M = M2 // 2
+
+    if means is None:
+        xbar = np.zeros(M)
+        pbar = np.zeros(M)
+    else:
+        means = np.array(means, dtype=np.float64, copy=False).reshape(-1)
+        if means.shape[0] != 2 * M:
+            raise ValueError("means length must be 2M, matching cov_matrix dimension.")
+        xbar = means[:M]
+        pbar = means[M:]
+
+    Vxx = V[:M, :M]
+    Vpp = V[M:, M:]
+    Vxp = V[:M, M:]  # symmetrized cross terms
+
+    # Non-centered second moments
+    Sxx = Vxx + np.outer(xbar, xbar)
+    Spp = Vpp + np.outer(pbar, pbar)
+    Sxp_sym = Vxp + np.outer(xbar, pbar)
+
+    # a = (x + i p)/2  (ħ=2 convention)
+    alpha = 0.5 * (xbar + 1j * pbar)
+
+    # <a_j a_k> = 1/4 [ <x_j x_k> - <p_j p_k> + i (<x_j p_k> + <p_k x_j>) ]
+    # where (<x_j p_k> + <p_k x_j>) = 2 * Sxp_sym[j,k]
+    Eaa = 0.25 * (Sxx - Spp + 2j * Sxp_sym)
+
+    # Centered anomalous second moment m = <a a> - alpha alpha^T
+    m = Eaa - np.outer(alpha, alpha)
+
+    return alpha, m
+
+
+def ips_sample_once(
+    alpha: np.ndarray,
+    m: np.ndarray,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """
+    Generate one IPS sample from alpha and m.
+    Returns: photon number vector n (length M)
+    """
+    M = alpha.shape[0]
+    if m.shape != (M, M):
+        raise ValueError("m must be shape (M, M) and match alpha")
+    n = np.zeros(M, dtype=int)
+
+    # Singles: s_j ~ Poisson(|alpha_j|^2)
+    lam_s = np.abs(alpha) ** 2
+    s = rng.poisson(lam_s)
+    n += s
+
+    # Pairs: diagonal (j=j) and off-diagonal (j<k)
+    # Diagonal: p_jj ~ Poisson(|m_jj|^2), contributes 2 photons to mode j
+    lam_diag = np.abs(np.diag(m)) ** 2
+    p_diag = rng.poisson(lam_diag)
+    n += 2 * p_diag
+
+    # Off-diagonal: sample j<k once, add 1 photon to both modes
+    for j in range(M):
+        for k in range(j + 1, M):
+            lam_jk = np.abs(m[j, k]) ** 2
+            if lam_jk <= 0:
+                continue
+            p = rng.poisson(lam_jk)
+            if p:
+                n[j] += p
+                n[k] += p
+
+    return n
+
+
+def ips_sample_from_cov(
+    cov_matrix,
+    means=None,
+    *,
+    hbar: float = 2.0,
+    num_samples: int = 1,
+    seed=None,
+) -> np.ndarray:
+    """
+    Wrapper: generate IPS samples directly from (cov, means).
+    Returns array of shape (num_samples, M).
+    """
+    alpha, m = moments_to_alpha_m(np.asarray(cov_matrix), None if means is None else np.asarray(means), hbar=hbar)
+    rng = np.random.default_rng(seed)
+    samples = np.array([ips_sample_once(alpha, m, rng) for _ in range(num_samples)], dtype=int)
+    return samples
+
+
