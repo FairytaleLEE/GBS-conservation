@@ -5,7 +5,7 @@ All programs in **GBS_fast** are **adapted algorithmic implementations**, and th
 - **GBS_fast_v1** corresponds to a **512-mode simulation**, executed with the script **`TN.sh`**.  
 - **GBS_fast_v2** (consisting of four files) corresponds to a **30,000-mode simulation**, executed with the scripts **`TN30000.sh`** (four files in total).
 
-The **30,000-mode sampling** task was completed on a **DTU HPC Milan node** in approximately **11,409 seconds**.  
+The Disp generation of **30,000-mode sampling** task was completed on a **DTU HPC Milan node** in approximately **11,409 seconds**.  
 All computations above were performed **on CPU nodes** of the **Milan cluster**.
 
 In contrast, the **6,000-mode GPU implementation** achieved a runtime of **1,091 seconds**.  
