@@ -767,6 +767,8 @@ def Measurement_based_covariance_generation(
         path= os.path.join(rootdir, f"{name}_modes_{nmodes}_dB_{r_dB}_Loss_{Loss}")
         saved_path = os.path.join(rootdir, fname)
         np.save(saved_path, cov_matrix)
+    else:
+        path = None
 
     if show_plot:
         # show only after saving (if requested)
