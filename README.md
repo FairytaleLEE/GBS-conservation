@@ -3,6 +3,8 @@ TN_Sampling is a Python toolkit for generating tensor networks in large-scale co
 
 For the MBGBS project: `cov_matrix, path = Measurement_based_covariance_generation(nmodes=512, r_dB=8, Loss=0.5, basis='pi4',name="MB256",save=True, show_plot=True)` is easy to be used to build covariance matrix of Measurment-based tasks. And can apply `samples=Gaussian_sampling (cov_matrix, path, d=6, chi=100, N=10000, n=1000)` to get Gaussian Boson Samples. **MB64** and **MB256** are two examples for 64mode-GBS and 256mode-GBS.
 
+For the more universal cases, `Bee_sampling2 (cov_matrix,cov_matrix_pure,path,Measure,post_P,disp,d=6, chi=100,dd=12, N=1000, n=100,Loss=False,Displacement=False, q_min=-8, q_max=8, dq=0.16,iterations=1)` gives a good option to allow the simulation with Loss, Displacement, and Post-selection. If loss and displacement are not neccessary, `Loss=False,Displacement=False` can speedup a little of the running.
+
 ## 1. Requirements
 1. Python >3.9 & < 3.11   
 2. Dependencies:
@@ -19,8 +21,8 @@ For the MBGBS project: `cov_matrix, path = Measurement_based_covariance_generati
 ## 2. Features
 1. **Define large-scale CV circuit**  
    - Provides an easy way to define the circuit.
-   - The function `gate_to_cov()` can gnerate covarience matrix from the circuit.
-   - Provides the function `draw_quantum_circuit2()` to show circuit in a visual interface (as shown in figure).
+   - The function `gate_to_cov3()` can gnerate covarience matrix from the circuit.
+   - Provides the function `draw_quantum_circuit3()` to show circuit in a visual interface (as shown in figure).
 2. **Multimode Tensor Network Decomposition**  
    - Supports decomposition of the covariance matrix `First_decomposition()` for subsequent tensor network processing.  
 3. **MPS (Matrix Product State) Construction**  
@@ -31,6 +33,7 @@ For the MBGBS project: `cov_matrix, path = Measurement_based_covariance_generati
    - `simulate_ml_tomography_r()` can plot the Wigner function after postselecting samples.
      
 ![Screenshot 2025-06-16 105205](https://github.com/user-attachments/assets/50f1e88f-27ca-4f01-a288-e0e5d78dc820)
+<img width="1185" height="670" alt="image" src="https://github.com/user-attachments/assets/a7bac905-32ef-44c8-94ee-b6ed58f9777a" />
 
 
 
