@@ -4,7 +4,6 @@ TN_Sampling is a Python toolkit for generating tensor networks in large-scale co
 For the MBGBS project: `cov_matrix, path = Measurement_based_covariance_generation(nmodes=512, r_dB=8, Loss=0.5, basis='pi4',name="MB256",save=True, show_plot=True)` is easy to be used to build covariance matrix of Measurment-based tasks. And can apply `samples=Gaussian_sampling (cov_matrix, path, d=6, chi=100, N=10000, n=1000)` to get Gaussian Boson Samples. **MB64** and **MB256** are two examples for 64mode-GBS and 256mode-GBS.
 
 ## 1. Requirements
-## 1. Requirements
 1. Python >3.9 & < 3.11   
 2. Dependencies:
    - strawberryfields
@@ -15,6 +14,7 @@ For the MBGBS project: `cov_matrix, path = Measurement_based_covariance_generati
    - cvxpy
    - joblib
    - thewalrus
+3. Can build environment by `pip install -r requirements.txt`
 
 ## 2. Features
 1. **Define large-scale CV circuit**  
