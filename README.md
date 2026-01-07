@@ -32,7 +32,6 @@ For the more universal cases, `Bee_sampling2 (cov_matrix,cov_matrix_pure,path,Me
    - Provides postselection options to reduce total sampling numbers.
    - `simulate_ml_tomography_r()` can plot the Wigner function after postselecting samples.
      
-![Screenshot 2025-06-16 105205](https://github.com/user-attachments/assets/50f1e88f-27ca-4f01-a288-e0e5d78dc820)
 <img width="1185" height="670" alt="image" src="https://github.com/user-attachments/assets/a7bac905-32ef-44c8-94ee-b6ed58f9777a" />
 
 
