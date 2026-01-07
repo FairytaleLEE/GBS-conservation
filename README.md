@@ -28,7 +28,7 @@ For the more universal cases, `Bee_sampling2 (cov_matrix,cov_matrix_pure,path,Me
 3. **MPS (Matrix Product State) Construction**  
    - `build_MPS()` can build the tensor network structure from decomposition results and saves it to your own path.  
 4. **Quantum State Sampling**  
-   - Provides a complete sampling workflow, corresponding to diffirent measurement types (PNRD & homodyne). 
+   - `Bee_sampling2` Provides a complete sampling workflow, corresponding to diffirent measurement types (PNRD & homodyne). 
    - Provides postselection options to reduce total sampling numbers.
    - `simulate_ml_tomography_r()` can plot the Wigner function after postselecting samples.
      
