@@ -16,7 +16,8 @@ from strawberryfields.ops import *
 from thewalrus import hafnian as Haf
 from joblib import Parallel, delayed
 import cvxpy as cp
-
+import glob
+import os
 
 
 def nothing_function(object):
