@@ -1986,7 +1986,7 @@ def SDP_decomposition(cov_matrix, tol=1e-6):
                         constraints)
 
     start=time.time()
-    prob.solve(solver = cp.MOSEK)
+    prob.solve(solver = cp.SCS, eps=1e-4)
     end=time.time()
 
     sq_cov = X.value
@@ -2023,7 +2023,7 @@ def SDP_decomposition_v2(cov_matrix,cov_matrix2, tol=1e-6):
                         constraints)
 
     start=time.time()
-    prob.solve(solver = cp.MOSEK)
+    prob.solve(solver = cp.SCS, eps=1e-4)
     end=time.time()
 
     sq_cov = X.value
