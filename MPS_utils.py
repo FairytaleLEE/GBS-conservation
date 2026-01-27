@@ -4467,3 +4467,12 @@ def draw_quantum_circuit3(modes, Qgate, Mx=None):
     ax.axis('off')
     plt.tight_layout()
     plt.show()
+
+def build_Measure_embed(vec2, vec_pos):
+
+    Measure_embed = [
+        (pos, {"theta": str(float(theta))})
+        for pos, theta in zip(vec_pos, vec2)
+    ]
+
+    return Measure_embed
