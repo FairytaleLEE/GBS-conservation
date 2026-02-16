@@ -4476,3 +4476,81 @@ def build_Measure_embed(vec2, vec_pos):
     ]
 
     return Measure_embed
+
+
+def simulate_ml_tomography_with_Bee_sampling2(
+    cov_matrix, cov_matrix_pure, path,
+    Measure_base, post_P, disp,
+    d=6, chi=100, dd=12,
+    q_min=-8, q_max=8, dq=0.16,
+    N_angles=12,
+    steps=24,
+    N=3000, n=1000,
+    Loss=False, Displacement=False,
+    iterations=1,
+    mode_index=None,      # 
+    plot=True,
+    return_rho=False,
+):
+    # --------- basic sizes ----------
+    M = len(cov_matrix) // 2
+    if mode_index is None:
+        mode_index = M - 1
+
+    angles = np.linspace(0, pi, N_angles, endpoint=False)
+    x_grid = np.arange(q_min, q_max + dq, dq)
+
+    # --------- collect samples for each theta ----------
+    samples_per_angle = []
+
+    for theta in angles:
+        # 
+        Measure_theta = Measure_base + [(mode_index, {"theta": str(theta)})]
+
+        # 
+        samp = Bee_sampling2(
+            cov_matrix=cov_matrix,
+            cov_matrix_pure=cov_matrix_pure,
+            path=path,
+            Measure=Measure_theta,
+            post_P=post_P,
+            disp=disp,
+            d=d,
+            chi=chi,
+            dd=dd,
+            N=N,
+            n=n,
+            Loss=Loss,
+            Displacement=Displacement,
+            q_min=q_min,
+            q_max=q_max,
+            dq=dq,
+            iterations=iterations
+        )
+
+        # 
+        if not isinstance(samp, np.ndarray) or samp.ndim != 2:
+            raise ValueError(f"Bee_sampling2 returned an unexpected format: expected a 2D ndarray")
+        if samp.shape[1] <= mode_index:
+            raise ValueError(f"Bee_sampling2 returned an unexpected format: expected a 2D ndarray")
+
+        # 
+        samples_1mode = samp[:, mode_index].astype(float)
+        samples_per_angle.append(samples_1mode)
+
+    # --------- ML reconstruction ----------
+    rho_ml = iterative_ml_reconstruction(samples_per_angle, angles, x_grid, d, steps)
+
+    # --------- Wigner ----------
+    W = wigner_sf(rho_ml, x_grid)
+
+    # --------- plot ----------
+    if plot:
+        plot_wigner_marginals(W.real, x_grid,x_grid,'test')
+        #plt.savefig('GKP0.png',dpi=800)
+        plt.show()
+
+    if return_rho:
+        return W, x_grid, rho_ml
+    return W, x_grid
+
